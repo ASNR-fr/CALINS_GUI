@@ -1,0 +1,9 @@
+# Version of CALINS used by the GUI. One line: a branch, a tag or a full 40-character commit hash.
+#
+#   main       -> always the latest CALINS (the launcher checks GitHub at each start and updates when it changed)
+#   <tag>      -> a released version, e.g. v1.0.0
+#   <commit>   -> exactly that version (recommended for releases of the GUI: it is the one that was tested)
+#
+# Change this line when you have validated the GUI with a newer CALINS. Developers can override it with the
+# environment variable CALINS_REF, or work on a local CALINS checkout by cloning it into ./calins_repo
+main

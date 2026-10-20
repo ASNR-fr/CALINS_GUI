@@ -1,0 +1,21 @@
+# Python environment created by the launcher (never commit it: it is platform specific and large)
+.venv/
+# Optional local CALINS checkout used in development mode
+calins_repo/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Logs and outputs
+*.log

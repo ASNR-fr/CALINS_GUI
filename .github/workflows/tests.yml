@@ -1,0 +1,64 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"   # every Monday: does the GUI still work with the latest CALINS?
+
+env:
+  QT_QPA_PLATFORM: offscreen
+
+jobs:
+  # The GUI with the CALINS version pinned in calins_ref.txt, installed exactly like a user would (via the launcher).
+  tests:
+    if: github.event_name != 'schedule'
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: System libraries for Qt (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libnss3 libxcb-cursor0 libfontconfig1 libasound2t64
+      - name: Install with the launcher
+        run: python launch_calins_gui.py --prepare-only
+      - name: Run the tests
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then PY=.venv/Scripts/python; else PY=.venv/bin/python; fi
+          $PY -m pip install pytest
+          $PY -m pytest -v
+
+  # Early warning: the latest CALINS (branch main) against the current GUI. A failure here means CALINS changed
+  # something the GUI relies on; fix the GUI (or keep calins_ref.txt on the last working version).
+  latest-calins:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    name: latest CALINS (main)
+    runs-on: ubuntu-latest
+    env:
+      CALINS_REF: main
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: System libraries for Qt
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3 libnss3 libxcb-cursor0 libfontconfig1 libasound2t64
+      - run: python launch_calins_gui.py --prepare-only
+      - run: |
+          .venv/bin/python -m pip install pytest
+          .venv/bin/python -m pytest -v

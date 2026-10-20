@@ -1,0 +1,25 @@
+# Dependencies of the GUI itself. CALINS is NOT listed here on purpose: it is installed by launch_calins_gui.py from
+# the GitHub reference written in calins_ref.txt (a plain "calins" requirement would be looked up on PyPI, where it
+# is not the right package). For a manual development install:  pip install <CALINS repo> && pip install -e .
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "calins-gui"
+version = "0.1.0"
+description = "Graphical user interface for CALINS (nuclear data uncertainty, sensitivity and assimilation)"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "PySide6>=6.5",        # includes Qt WebEngine (interactive HTML reports)
+    "numpy>=1.24.2",
+    "matplotlib>=3.8.3",   # colour maps of the covariance map
+    "kaleido>=1",
+]
+
+[tool.setuptools.packages.find]
+include = ["calins_gui*"]  # the repository also contains tests/, .github/, ... which must not be packaged
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

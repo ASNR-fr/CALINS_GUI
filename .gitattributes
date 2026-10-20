@@ -1,0 +1,5 @@
+# Normalise line endings, except for scripts that only work with one convention
+* text=auto
+*.sh  text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
