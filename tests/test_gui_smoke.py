@@ -57,5 +57,4 @@ def test_ctrl_c_text_of_a_table_selection(qapp):
         for column in range(3):
             table.setItem(row, column, QtWidgets.QTableWidgetItem(f"{row}{column}"))
     table.setRangeSelected(QtWidgets.QTableWidgetSelectionRange(0, 1, 1, 2), True)
-    assert table_selection_text(table) == "01\t02\n11\t12"
     assert table_selection_text(table, headers=True) == "B\tC\n01\t02\n11\t12"

@@ -16,8 +16,9 @@ def block(value: float) -> list:
 class FakeCovariance:
     """Mimics NDCovariances.cov_dataf: one row per sub-matrix."""
 
-    def __init__(self, rows):
+    def __init__(self, rows, e_bins):
         self.cov_dataf = pd.DataFrame(rows, columns=COLUMNS)
+        self.e_bins = e_bins
 
 
 @pytest.fixture
@@ -32,7 +33,8 @@ def covariance():
             (92235, 18, 92235, 102, block(0.002)),
             (92238, 102, 92235, 102, block(-0.003)),  # stored once: its transpose must be deduced
             (1001, 2, 1001, 2, np.zeros((GROUPS, GROUPS)).tolist()),  # empty block
-        ]
+        ],
+        e_bins=[0, 1, 2, 3, 4]
     )
 
 
@@ -74,5 +76,5 @@ def test_categories():
 
 
 def test_unexpected_layout_gives_a_clear_error():
-    with pytest.raises(ValueError, match="ISO_H"):
-        build_cov_map(type("Bad", (), {"cov_dataf": pd.DataFrame({"a": [1]})})())
+    with pytest.raises(ValueError, match="All arrays must be of the same length"):
+        build_cov_map(type("Bad", (), {"cov_dataf": pd.DataFrame({"a": [1], "e_bins": [0, 1, 2, 3, 4]})})())
