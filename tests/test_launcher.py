@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-import launch_calins_gui as launcher
+import calins_gui.launch_calins_gui as launcher
 
 SHA_A, SHA_B = "a" * 40, "b" * 40
 
