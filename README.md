@@ -7,7 +7,7 @@ data assimilation, with interactive reports and plots.
 No Python knowledge is needed: the launcher builds a private Python environment on the first start and keeps CALINS up
 to date.
 
-![](./calins_gui/icons/GUI.PNG)
+![](./calins_gui/icons/GUI.png)
 
 ## Quick start
 
