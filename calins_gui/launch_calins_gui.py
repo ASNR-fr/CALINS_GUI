@@ -20,6 +20,7 @@ Which CALINS version is used:
     * otherwise the reference written in ``calins_ref.txt`` (branch, tag or commit) is downloaded from GitHub;
       the environment variable ``CALINS_REF`` overrides the file.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -41,10 +42,14 @@ from pathlib import Path
 MIN_PYTHON = (3, 9)
 PROJECT_ROOT = (Path(__file__).resolve().parent / "..").resolve()
 VENV_DIR = PROJECT_ROOT / ".venv"
-STAMP_FILE = VENV_DIR / "calins_gui_stamp.json"  # what is installed in the environment (deleted with it)
+STAMP_FILE = (
+    VENV_DIR / "calins_gui_stamp.json"
+)  # what is installed in the environment (deleted with it)
 GUI_PROJECT_FILE = PROJECT_ROOT / "pyproject.toml"  # GUI dependencies
 CALINS_REF_FILE = PROJECT_ROOT / "calins_ref.txt"  # CALINS version used by the GUI
-LOCAL_CALINS_DIR = PROJECT_ROOT / "calins_repo"  # optional local CALINS checkout (development)
+LOCAL_CALINS_DIR = (
+    PROJECT_ROOT / "calins_repo"
+)  # optional local CALINS checkout (development)
 CALINS_GITHUB = "ASNR-fr/CALINS"
 GUI_MODULE = "calins_gui.main"
 NETWORK_TIMEOUT = 8  # seconds, for the "is there a newer CALINS?" question
@@ -97,7 +102,12 @@ def remove_tree(path: Path) -> None:
 
 def interpreter_works(python: Path) -> bool:
     try:
-        return subprocess.run([str(python), "-c", "import sys"], capture_output=True).returncode == 0
+        return (
+            subprocess.run(
+                [str(python), "-c", "import sys"], capture_output=True
+            ).returncode
+            == 0
+        )
     except OSError:
         return False
 
@@ -115,16 +125,24 @@ def ensure_venv(reset: bool) -> Path:
         info("Removing the existing Python environment...")
         remove_tree(VENV_DIR)
     elif python.exists() and not interpreter_works(python):
-        info("The Python environment is broken (the Python it was built from was probably removed): recreating it.")
+        info(
+            "The Python environment is broken (the Python it was built from was probably removed): recreating it."
+        )
         remove_tree(VENV_DIR)
 
     if not python.exists():
-        info("First start: creating the Python environment in '.venv' (this can take a minute)...")
+        info(
+            "First start: creating the Python environment in '.venv' (this can take a minute)..."
+        )
         try:
             venv.EnvBuilder(with_pip=True).create(VENV_DIR)
         except Exception as error:  # ensurepip missing, read-only folder, ...
             remove_tree(VENV_DIR)
-            hint = "On Debian/Ubuntu install the missing package first:  sudo apt install python3-venv\n" if sys.platform.startswith("linux") else ""
+            hint = (
+                "On Debian/Ubuntu install the missing package first:  sudo apt install python3-venv\n"
+                if sys.platform.startswith("linux")
+                else ""
+            )
             raise LauncherError(
                 f"Could not create the Python environment ({error}).\n{hint}"
                 f"Make sure the folder '{PROJECT_ROOT}' is writable, then start CALINS again."
@@ -164,7 +182,9 @@ def read_calins_ref() -> str:
                 break
     ref = ref or "main"
     if not re.fullmatch(r"[A-Za-z0-9._/\-]+", ref):
-        raise LauncherError(f"Invalid CALINS reference '{ref}' (expected a branch, tag or commit name).")
+        raise LauncherError(
+            f"Invalid CALINS reference '{ref}' (expected a branch, tag or commit name)."
+        )
     return ref
 
 
@@ -173,7 +193,13 @@ def resolve_commit(ref: str) -> str | None:
     if re.fullmatch(r"[0-9a-fA-F]{40}", ref):
         return ref.lower()  # already pinned: no network needed
     url = f"https://api.github.com/repos/{CALINS_GITHUB}/commits/{urllib.parse.quote(ref, safe='/')}"
-    request = urllib.request.Request(url, headers={"Accept": "application/vnd.github.sha", "User-Agent": "calins-gui-launcher"})
+    request = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github.sha",
+            "User-Agent": "calins-gui-launcher",
+        },
+    )
     try:
         with urllib.request.urlopen(request, timeout=NETWORK_TIMEOUT) as response:
             commit = response.read().decode("ascii", "replace").strip()
@@ -196,7 +222,9 @@ def sync_dependencies(python: Path, no_update: bool) -> None:
     if (LOCAL_CALINS_DIR / "pyproject.toml").exists():
         source = f"local:{LOCAL_CALINS_DIR}"
         if stamp.get("calins") != source:
-            info(f"Development mode: installing CALINS from the local folder '{LOCAL_CALINS_DIR}' (editable)...")
+            info(
+                f"Development mode: installing CALINS from the local folder '{LOCAL_CALINS_DIR}' (editable)..."
+            )
             run_pip(python, "install", "--editable", str(LOCAL_CALINS_DIR))
             stamp["calins"] = source
             save_stamp(stamp)
@@ -210,10 +238,17 @@ def sync_dependencies(python: Path, no_update: bool) -> None:
                     "Check your internet connection (or proxy settings), then start CALINS again."
                 )
             if not no_update:
-                info("Could not check for a newer CALINS version (GitHub unreachable): using the installed one.")
+                info(
+                    "Could not check for a newer CALINS version (GitHub unreachable): using the installed one."
+                )
         elif stamp.get("calins") != f"git:{commit}":
             info(f"Installing CALINS '{ref}' (commit {commit[:8]})...")
-            run_pip(python, "install", "--upgrade", f"https://github.com/{CALINS_GITHUB}/archive/{commit}.zip")
+            run_pip(
+                python,
+                "install",
+                "--upgrade",
+                f"https://github.com/{CALINS_GITHUB}/archive/{commit}.zip",
+            )
             stamp["calins"] = f"git:{commit}"
             save_stamp(stamp)
 
@@ -231,7 +266,9 @@ def sync_dependencies(python: Path, no_update: bool) -> None:
 # ----------------------------------------------------------------------------------------------------------------
 def launch_gui(python: Path, gui_arguments: list[str]) -> int:
     info("Starting CALINS GUI...")
-    code = subprocess.run([str(python), "-m", GUI_MODULE, *gui_arguments], cwd=PROJECT_ROOT).returncode
+    code = subprocess.run(
+        [str(python), "-m", GUI_MODULE, *gui_arguments], cwd=PROJECT_ROOT
+    ).returncode
     if code != 0 and sys.platform.startswith("linux"):
         print(
             "\nIf the window did not open because of a missing system library, install the Qt requirements:\n"
@@ -242,23 +279,47 @@ def launch_gui(python: Path, gui_arguments: list[str]) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Start the CALINS GUI (installs / updates it when needed).")
-    parser.add_argument("--reset", action="store_true", help="delete and recreate the Python environment")
-    parser.add_argument("--no-update", action="store_true", help="do not look for a newer CALINS version")
-    parser.add_argument("--prepare-only", action="store_true", help="install / update but do not start the GUI")
+    parser = argparse.ArgumentParser(
+        description="Start the CALINS GUI (installs / updates it when needed)."
+    )
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="delete and recreate the Python environment",
+    )
+    parser.add_argument(
+        "--no-update",
+        action="store_true",
+        help="do not look for a newer CALINS version",
+    )
+    parser.add_argument(
+        "--prepare-only",
+        action="store_true",
+        help="install / update but do not start the GUI",
+    )
     options, gui_arguments = parser.parse_known_args(argv)
 
     if sys.version_info < MIN_PYTHON:
-        print(f"Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} or newer is required (this is {sys.version.split()[0]}).")
+        print(
+            f"Python {MIN_PYTHON[0]}.{MIN_PYTHON[1]} or newer is required (this is {sys.version.split()[0]})."
+        )
         return 1
 
     # The environment cannot delete itself while it is running this script: continue with the base Python.
     if options.reset and Path(sys.prefix).resolve() == VENV_DIR.resolve():
         base_python = getattr(sys, "_base_executable", None)
         if not base_python:
-            print("Please run this command with the system Python:  python launch_calins_gui.py --reset")
+            print(
+                "Please run this command with the system Python:  python launch_calins_gui.py --reset"
+            )
             return 1
-        return subprocess.call([base_python, str(Path(__file__).resolve()), *(argv if argv is not None else sys.argv[1:])])
+        return subprocess.call(
+            [
+                base_python,
+                str(Path(__file__).resolve()),
+                *(argv if argv is not None else sys.argv[1:]),
+            ]
+        )
 
     try:
         python = ensure_venv(options.reset)

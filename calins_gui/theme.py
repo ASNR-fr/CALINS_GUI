@@ -14,6 +14,7 @@ Style sheet cheat-sheet (Qt QSS is a limited CSS: no shadows, transitions or gra
   * object names used: sidebar, content, navButton, navSection, pageTitle, pageSubtitle, summary,
                        sectionToggle, covarianceCard, terminalOutput
 """
+
 from __future__ import annotations
 
 import tempfile
@@ -26,12 +27,12 @@ from typing import Callable
 # =========================================================================================
 THEME: dict[str, object] = {
     # surfaces
-    "bg": "#f3f6fa",              # window / page background (soft blue-grey)
-    "surface": "#ffffff",         # cards, tables, inputs
-    "surface_alt": "#f8fafc",     # table headers, alternate rows
+    "bg": "#f3f6fa",  # window / page background (soft blue-grey)
+    "surface": "#ffffff",  # cards, tables, inputs
+    "surface_alt": "#f8fafc",  # table headers, alternate rows
     "sidebar": "#ffffff",
-    "border": "#e3e9f0",          # hairlines around cards
-    "border_strong": "#cfd8e3",   # inputs, secondary buttons
+    "border": "#e3e9f0",  # hairlines around cards
+    "border_strong": "#cfd8e3",  # inputs, secondary buttons
     # text
     "text": "#1f2a37",
     "text_muted": "#66758a",
@@ -41,9 +42,9 @@ THEME: dict[str, object] = {
     "accent_hover": "#2f7fc0",
     "accent_pressed": "#2670ac",
     "accent_disabled": "#a9cde9",
-    "accent_soft": "#e7f2fb",     # selected / checked backgrounds
+    "accent_soft": "#e7f2fb",  # selected / checked backgrounds
     "accent_soft_hover": "#d6e9f8",
-    "accent_text": "#1c4d72",     # text on soft accent backgrounds, titles
+    "accent_text": "#1c4d72",  # text on soft accent backgrounds, titles
     # neutral interaction states
     "neutral_hover": "#eef2f7",
     "neutral_pressed": "#e2e8f0",
@@ -65,7 +66,14 @@ THEME: dict[str, object] = {
 }
 
 FONT_FAMILIES = [
-    "Inter", "Segoe UI Variable Text", "Segoe UI", "SF Pro Text", "Helvetica Neue", "Ubuntu", "Noto Sans", "Arial",
+    "Inter",
+    "Segoe UI Variable Text",
+    "Segoe UI",
+    "SF Pro Text",
+    "Helvetica Neue",
+    "Ubuntu",
+    "Noto Sans",
+    "Arial",
 ]
 FONT_POINT_SIZE = 8.0
 
@@ -218,10 +226,14 @@ def build_stylesheet(theme: dict[str, object], icons: dict[str, str]) -> str:
 # =========================================================================================
 # ICON ASSETS (drawn with Qt, no files to ship)
 # =========================================================================================
-ICON_SIZE = 12  # logical pixels; a "@2x" file is written next to each icon for high-DPI screens
+ICON_SIZE = (
+    12  # logical pixels; a "@2x" file is written next to each icon for high-DPI screens
+)
 
 
-def create_icon_assets(directory: Path, theme: dict[str, object] = THEME) -> dict[str, str]:
+def create_icon_assets(
+    directory: Path, theme: dict[str, object] = THEME
+) -> dict[str, str]:
     """Draw the small images used by the style sheet. Returns {token: posix path} for build_stylesheet()."""
     from PySide6 import QtCore, QtGui
 
@@ -240,7 +252,9 @@ def create_icon_assets(directory: Path, theme: dict[str, object] = THEME) -> dic
             image.save(str(directory / f"{name}{suffix}.png"))
         return (directory / f"{name}.png").as_posix()
 
-    def stroke(color: str, width: float, points: list[tuple[float, float]]) -> Callable[[QtGui.QPainter], None]:
+    def stroke(
+        color: str, width: float, points: list[tuple[float, float]]
+    ) -> Callable[[QtGui.QPainter], None]:
         def draw(painter: QtGui.QPainter) -> None:
             pen = QtGui.QPen(QtGui.QColor(color), width)
             pen.setCapStyle(QtCore.Qt.RoundCap)
@@ -252,9 +266,15 @@ def create_icon_assets(directory: Path, theme: dict[str, object] = THEME) -> dic
 
     muted = str(theme["text_muted"])
     return {
-        "chevron_down": render("chevron_down", stroke(muted, 1.6, [(3, 4.5), (6, 7.5), (9, 4.5)])),
-        "chevron_up": render("chevron_up", stroke(muted, 1.6, [(3, 7.5), (6, 4.5), (9, 7.5)])),
-        "check": render("check", stroke("#ffffff", 1.9, [(2.6, 6.2), (5.0, 8.5), (9.4, 3.6)])),
+        "chevron_down": render(
+            "chevron_down", stroke(muted, 1.6, [(3, 4.5), (6, 7.5), (9, 4.5)])
+        ),
+        "chevron_up": render(
+            "chevron_up", stroke(muted, 1.6, [(3, 7.5), (6, 4.5), (9, 7.5)])
+        ),
+        "check": render(
+            "check", stroke("#ffffff", 1.9, [(2.6, 6.2), (5.0, 8.5), (9.4, 3.6)])
+        ),
     }
 
 
@@ -279,15 +299,27 @@ def build_palette(theme: dict[str, object] = THEME):
     palette = QtGui.QPalette()
     color = lambda name: QtGui.QColor(str(theme[name]))  # noqa: E731
     mapping = {
-        QtGui.QPalette.Window: "bg", QtGui.QPalette.WindowText: "text", QtGui.QPalette.Base: "surface",
-        QtGui.QPalette.AlternateBase: "surface_alt", QtGui.QPalette.Text: "text", QtGui.QPalette.Button: "surface",
-        QtGui.QPalette.ButtonText: "text", QtGui.QPalette.ToolTipBase: "surface", QtGui.QPalette.ToolTipText: "text",
-        QtGui.QPalette.Highlight: "accent", QtGui.QPalette.Link: "accent", QtGui.QPalette.PlaceholderText: "text_faint",
+        QtGui.QPalette.Window: "bg",
+        QtGui.QPalette.WindowText: "text",
+        QtGui.QPalette.Base: "surface",
+        QtGui.QPalette.AlternateBase: "surface_alt",
+        QtGui.QPalette.Text: "text",
+        QtGui.QPalette.Button: "surface",
+        QtGui.QPalette.ButtonText: "text",
+        QtGui.QPalette.ToolTipBase: "surface",
+        QtGui.QPalette.ToolTipText: "text",
+        QtGui.QPalette.Highlight: "accent",
+        QtGui.QPalette.Link: "accent",
+        QtGui.QPalette.PlaceholderText: "text_faint",
     }
     for role, name in mapping.items():
         palette.setColor(role, color(name))
     palette.setColor(QtGui.QPalette.HighlightedText, QtGui.QColor("#ffffff"))
-    for role in (QtGui.QPalette.Text, QtGui.QPalette.ButtonText, QtGui.QPalette.WindowText):
+    for role in (
+        QtGui.QPalette.Text,
+        QtGui.QPalette.ButtonText,
+        QtGui.QPalette.WindowText,
+    ):
         palette.setColor(QtGui.QPalette.Disabled, role, color("text_faint"))
     return palette
 
@@ -299,7 +331,9 @@ def apply_theme(app=None) -> None:
     app = app or QtWidgets.QApplication.instance()
     if app is None or app.property("calins_theme_applied"):
         return
-    app.setStyle("Fusion")  # same base look on Windows / Linux / macOS, which the style sheet then refines
+    app.setStyle(
+        "Fusion"
+    )  # same base look on Windows / Linux / macOS, which the style sheet then refines
     app.setPalette(build_palette())
     app.setFont(build_font(app.font()))
     icons = create_icon_assets(Path(tempfile.gettempdir()) / "calins_gui_theme")
