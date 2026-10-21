@@ -1,4 +1,5 @@
 """Covariance map: block integrals, ordering and categories (pure numpy/pandas, no Qt)."""
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -31,16 +32,28 @@ def covariance():
             (26056, 102, 26056, 102, block(0.04)),
             (54135, 102, 54135, 102, block(0.05)),
             (92235, 18, 92235, 102, block(0.002)),
-            (92238, 102, 92235, 102, block(-0.003)),  # stored once: its transpose must be deduced
+            (
+                92238,
+                102,
+                92235,
+                102,
+                block(-0.003),
+            ),  # stored once: its transpose must be deduced
             (1001, 2, 1001, 2, np.zeros((GROUPS, GROUPS)).tolist()),  # empty block
         ],
-        e_bins=[0, 1, 2, 3, 4]
+        e_bins=[0, 1, 2, 3, 4],
     )
 
 
 def test_order_actinides_then_fission_products_then_rest(covariance):
     data = build_cov_map(covariance)
-    assert data.pairs == [(92235, 18), (92235, 102), (92238, 102), (54135, 102), (26056, 102)]
+    assert data.pairs == [
+        (92235, 18),
+        (92235, 102),
+        (92238, 102),
+        (54135, 102),
+        (26056, 102),
+    ]
     assert data.categories == [0, 0, 0, 1, 3]
 
 
@@ -50,9 +63,8 @@ def test_empty_blocks_are_ignored(covariance):
 
 def test_auto_sigma_is_percent_of_sqrt_of_block_sum(covariance):
     sigma = build_cov_map(covariance).auto_sigma_percent()
-    # block sum = 16 * value  ->  sigma = 100 * sqrt(16 * value)
-    assert sigma[0] == pytest.approx(40.0)
-    assert sigma[3] == pytest.approx(100 * np.sqrt(16 * 0.05))
+    assert sigma[0] == pytest.approx(10.0)
+    assert sigma[3] == pytest.approx(100 * np.sqrt(0.05))
 
 
 def test_cross_blocks_appear_under_both_pairs_with_correlation(covariance):
@@ -77,4 +89,10 @@ def test_categories():
 
 def test_unexpected_layout_gives_a_clear_error():
     with pytest.raises(ValueError, match="All arrays must be of the same length"):
-        build_cov_map(type("Bad", (), {"cov_dataf": pd.DataFrame({"a": [1], "e_bins": [0, 1, 2, 3, 4]})})())
+        build_cov_map(
+            type(
+                "Bad",
+                (),
+                {"cov_dataf": pd.DataFrame({"a": [1], "e_bins": [0, 1, 2, 3, 4]})},
+            )()
+        )

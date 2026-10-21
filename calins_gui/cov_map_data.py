@@ -166,7 +166,6 @@ def build_cov_map(covariance) -> CovMapData:
             continue  # empty sub-matrix
         a, b = (int(iso_h), int(reac_h)), (int(iso_v), int(reac_v))
         total = float(block.sum()) / len(block) ** 2
-        print(f"LENGTH BLOCK : {len(block)}")
         blocks[(a, b)] = total
         blocks.setdefault((b, a), total)
 
