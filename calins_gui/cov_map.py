@@ -15,6 +15,7 @@ Usage (see gui.py):
     section.blockActivated.connect(lambda h, v: ...)
     section.set_data(cov_map_data, title="ENDF_B8.cov")
 """
+
 from __future__ import annotations
 
 import html
@@ -35,6 +36,7 @@ AUTO_CMAP, CROSS_CMAP = "YlOrRd", "RdBu_r"
 
 def _lut(name: str) -> list[QtGui.QColor]:
     from matplotlib import colormaps
+
     rgba = (colormaps[name](np.linspace(0, 1, 256)) * 255).astype(int)
     return [QtGui.QColor(int(r), int(g), int(b)) for r, g, b, _ in rgba]
 
@@ -53,7 +55,9 @@ class _Legend(QtWidgets.QWidget):
 
     def paintEvent(self, _event) -> None:
         p = QtGui.QPainter(self)
-        f = p.font(); f.setPointSize(7); p.setFont(f)
+        f = p.font()
+        f.setPointSize(7)
+        p.setFont(f)
         p.setPen(QtGui.QColor("#1c4d72"))
         p.drawText(0, 9, self.title)
         bar = QtCore.QRect(0, 12, self.width() - 1, 7)
@@ -64,7 +68,11 @@ class _Legend(QtWidgets.QWidget):
         p.fillRect(bar, grad)
         p.setPen(QtGui.QColor("#444"))
         p.drawText(0, 29, self.lo)
-        p.drawText(QtCore.QRect(0, 20, self.width(), 10), Qt.AlignRight | Qt.AlignVCenter, self.hi)
+        p.drawText(
+            QtCore.QRect(0, 20, self.width(), 10),
+            Qt.AlignRight | Qt.AlignVCenter,
+            self.hi,
+        )
 
 
 class _HScrollArea(QtWidgets.QScrollArea):
@@ -88,7 +96,9 @@ class _RowLabels(QtWidgets.QWidget):
     def paintEvent(self, _event) -> None:
         c = self.canvas
         p = QtGui.QPainter(self)
-        f = p.font(); f.setPointSize(7); p.setFont(f)
+        f = p.font()
+        f.setPointSize(7)
+        p.setFont(f)
         p.setPen(QtGui.QColor("#1c4d72"))
         flags = Qt.AlignRight | Qt.AlignVCenter
         w = self.width() - 4
@@ -96,9 +106,13 @@ class _RowLabels(QtWidgets.QWidget):
         p.drawText(QtCore.QRect(0, CAT_H, w, ISO_H), flags, "Isotope")
         p.drawText(QtCore.QRect(0, CAT_H + ISO_H, w, MT_H), flags, "MT")
         y0 = c.row0_y()
-        p.drawText(QtCore.QRect(0, y0, w, c.cell_h), flags, "σ auto (%)")
+        p.drawText(QtCore.QRect(0, y0, w, c.cell_h), flags, "Auto-variance")
         if c.visible_rows():
-            p.drawText(QtCore.QRect(0, c.cross_y(), w, c.cell_h * c.visible_rows()), flags, "co-variances")
+            p.drawText(
+                QtCore.QRect(0, c.cross_y(), w, c.cell_h * c.visible_rows()),
+                flags,
+                "Cross-variances",
+            )
 
 
 class CovarianceMapCanvas(QtWidgets.QWidget):
@@ -106,14 +120,19 @@ class CovarianceMapCanvas(QtWidgets.QWidget):
 
     blockActivated = Signal(tuple, tuple)  # (pair_h, pair_v)
 
-    def __init__(self, iso_name: Callable[[int], str], reac_name: Callable[[int], str], parent=None):
+    def __init__(
+        self,
+        iso_name: Callable[[int], str],
+        reac_name: Callable[[int], str],
+        parent=None,
+    ):
         super().__init__(parent)
         self.iso_name, self.reac_name = iso_name, reac_name
         self.data: CovMapData | None = None
         self.ebins: list[float] = []
         self.cell_w = self.cell_h = 12
         self.max_rows = 6
-        self.cross_mode = "corr"   # "corr" | "cov"
+        self.cross_mode = "corr"  # "corr" | "cov"
         self.log_scale = True
         self.scroll_x = 0
         self._hover: tuple[int, int] | None = None
@@ -170,7 +189,11 @@ class CovarianceMapCanvas(QtWidgets.QWidget):
         # Compute auto sigma percentiles and set color scales
         sigma = d.auto_sigma_percent()
         finite = sigma[np.isfinite(sigma) & (sigma > 0)]
-        hi = float(np.percentile(finite, 99.5)) if len(finite) > 200 else (float(finite.max()) if len(finite) else 1.0)
+        hi = (
+            float(np.percentile(finite, 99.5))
+            if len(finite) > 200
+            else (float(finite.max()) if len(finite) else 1.0)
+        )
         lo = max(hi * 1e-3, float(finite.min())) if len(finite) else 1e-3
         self.scales["auto"] = (lo, hi)
 
@@ -180,16 +203,28 @@ class CovarianceMapCanvas(QtWidgets.QWidget):
                 return -1.0
             if self.log_scale:
                 v = max(v, lo)
-                return float(np.clip((np.log10(v) - np.log10(lo)) / max(np.log10(hi) - np.log10(lo), 1e-12), 0, 1))
+                return float(
+                    np.clip(
+                        (np.log10(v) - np.log10(lo))
+                        / max(np.log10(hi) - np.log10(lo), 1e-12),
+                        0,
+                        1,
+                    )
+                )
             return float(np.clip(v / hi, 0, 1))
 
         # Map auto sigma values to color indices for all pairs
-        self._auto_idx = np.array([-1 if (t := auto_t(v)) < 0 else int(round(t * 255)) for v in sigma])
+        self._auto_idx = np.array(
+            [-1 if (t := auto_t(v)) < 0 else int(round(t * 255)) for v in sigma]
+        )
 
         # Compute cross covariance values and set color scales
-        all_cov = [abs(c.cov_sum) for cells in d.cross for c in cells]
+        cross_pc = d.auto_cov_percent()
+        all_cov = [abs(c.cov_sum) for cells in cross_pc for c in cells]
         cov_hi = max(all_cov) if all_cov and max(all_cov) > 0 else 1.0
-        self.scales["cross"] = (-1.0, 1.0) if self.cross_mode == "corr" else (-cov_hi, cov_hi)
+        self.scales["cross"] = (
+            (-1.0, 1.0) if self.cross_mode == "corr" else (-cov_hi, cov_hi)
+        )
 
         # Function to map cross covariance values to color indices
         def cross_t(c) -> float:
@@ -207,9 +242,15 @@ class CovarianceMapCanvas(QtWidgets.QWidget):
 
         # Map cross covariance values to color indices for all cross cells
         self._cross_vis = []
-        for cells in d.cross:
-            ordered = cells if self.cross_mode == "corr" else sorted(cells, key=lambda c: -abs(c.cov_sum))
-            self._cross_vis.append([(c, int(round(cross_t(c) * 255))) for c in ordered[: self.max_rows]])
+        for cells in cross_pc:
+            ordered = (
+                cells
+                if self.cross_mode == "corr"
+                else sorted(cells, key=lambda c: -abs(c.cov_sum))
+            )
+            self._cross_vis.append(
+                [(c, int(round(cross_t(c) * 255))) for c in ordered[: self.max_rows]]
+            )
 
         # Set the fixed size of the widget based on the number of pairs and cross cells
         width = len(d.pairs) * self.cell_w + 2
@@ -233,7 +274,8 @@ class CovarianceMapCanvas(QtWidgets.QWidget):
             return
         p = QtGui.QPainter(self)
         p.setRenderHint(QtGui.QPainter.TextAntialiasing)
-        small = QtGui.QFont(self.font()); small.setPointSize(7)
+        small = QtGui.QFont(self.font())
+        small.setPointSize(7)
         p.setFont(small)
         fm = QtGui.QFontMetrics(small)
 
@@ -250,8 +292,13 @@ class CovarianceMapCanvas(QtWidgets.QWidget):
                 continue
             # Compute the x coordinates for the category span
             x0, x1 = a * cw, (b + 1) * cw
-            p.fillRect(QtCore.QRect(x0, 0, x1 - x0, CAT_H - 1), QtGui.QColor(CATEGORY_COLORS[cat]))
-            text = fm.elidedText(CATEGORY_NAMES[cat], Qt.ElideRight, max(x1 - x0 - 8, 10))
+            p.fillRect(
+                QtCore.QRect(x0, 0, x1 - x0, CAT_H - 1),
+                QtGui.QColor(CATEGORY_COLORS[cat]),
+            )
+            text = fm.elidedText(
+                CATEGORY_NAMES[cat], Qt.ElideRight, max(x1 - x0 - 8, 10)
+            )
             tx = min(max(x0, self.scroll_x) + 4, x1 - fm.horizontalAdvance(text) - 4)
             p.setPen(QtGui.QColor("#1c4d72"))
             p.drawText(max(tx, x0 + 2), CAT_H - 5, text)
@@ -269,7 +316,9 @@ class CovarianceMapCanvas(QtWidgets.QWidget):
                 p.drawText(band, Qt.AlignHCenter | Qt.AlignBottom, name)
             else:
                 p.save()
-                p.translate((x0 + x1) / 2 + fm.height() / 2 - fm.descent(), CAT_H + ISO_H - 4)
+                p.translate(
+                    (x0 + x1) / 2 + fm.height() / 2 - fm.descent(), CAT_H + ISO_H - 4
+                )
                 p.rotate(-90)
                 p.drawText(0, 0, fm.elidedText(name, Qt.ElideRight, ISO_H - 6))
                 p.restore()
@@ -284,27 +333,41 @@ class CovarianceMapCanvas(QtWidgets.QWidget):
             if cw >= 8:
                 p.setPen(QtGui.QColor("#444"))
                 p.save()
-                p.translate(x + cw / 2 + fm.height() / 2 - fm.descent(), CAT_H + ISO_H + MT_H - 2)
+                p.translate(
+                    x + cw / 2 + fm.height() / 2 - fm.descent(),
+                    CAT_H + ISO_H + MT_H - 2,
+                )
                 p.rotate(-90)
                 p.drawText(0, 0, str(d.pairs[col][1]))
                 p.restore()
             # Fill the auto-covariance cell with the appropriate color
             idx = self._auto_idx[col]
-            p.fillRect(QtCore.QRect(x, y0, cw - 1, ch - 1), self._auto_lut[idx] if idx >= 0 else EMPTY_CELL)
+            p.fillRect(
+                QtCore.QRect(x, y0, cw - 1, ch - 1),
+                self._auto_lut[idx] if idx >= 0 else EMPTY_CELL,
+            )
             # Fill the cross-covariance cells with the appropriate colors
             vis = self._cross_vis[col]
             for r, (cell, lut_i) in enumerate(vis):
-                p.fillRect(QtCore.QRect(x, yc + r * ch, cw - 1, ch - 1), self._cross_lut[lut_i])
+                p.fillRect(
+                    QtCore.QRect(x, yc + r * ch, cw - 1, ch - 1), self._cross_lut[lut_i]
+                )
             hidden = len(d.cross[col]) - len(vis)
             if hidden > 0 and vis:  # marker: more co-variances than visible rows
-                p.fillRect(QtCore.QRect(x + 1, yc + len(vis) * ch, cw - 3, 3), QtGui.QColor("#1c4d72"))
+                p.fillRect(
+                    QtCore.QRect(x + 1, yc + len(vis) * ch, cw - 3, 3),
+                    QtGui.QColor("#1c4d72"),
+                )
 
         # --- hover highlight
         if self._hover is not None:
             col, row = self._hover
             if 0 <= col < len(d.pairs):
                 x = col * cw
-                p.fillRect(QtCore.QRect(x, CAT_H, cw - 1, ISO_H + MT_H), QtGui.QColor(66, 151, 200, 70))
+                p.fillRect(
+                    QtCore.QRect(x, CAT_H, cw - 1, ISO_H + MT_H),
+                    QtGui.QColor(66, 151, 200, 70),
+                )
                 y = y0 if row == 0 else yc + (row - 1) * ch
                 p.setPen(QtGui.QPen(QtGui.QColor("#1c4d72"), 2))
                 p.setBrush(Qt.NoBrush)
@@ -342,15 +405,23 @@ class CovarianceMapCanvas(QtWidgets.QWidget):
             s = d.auto_sum[col]
             if not np.isfinite(s):
                 return f"{self._label(pair)}<br>no auto-covariance block"
-            return (f"{self._label(pair)}<br>Auto-covariance integral<br>"
-                    f"σ = {100 * np.sqrt(max(s, 0)):.3g} %  (Σ = {s:.3e})<br><i>Click: plot the block</i>")
+            return (
+                f"{self._label(pair)}<br>Average σ over energy bins<br>"
+                f"σ avg. = {100 * np.sqrt(max(s, 0)):.3g} %<br><i>Click: plot the block</i>"
+            )
         cell, _ = self._cross_vis[col][row - 1]
         other = d.pairs[cell.partner]
-        corr = f"{cell.corr:+.3f}" if np.isfinite(cell.corr) else "n/a"
+        corr = f"{cell.corr:.3f}" if np.isfinite(cell.corr) else "n/a"
         more = len(d.cross[col]) - len(self._cross_vis[col])
-        tail = f"<br><span style='color:#666'>+{more} more hidden — raise “Rows”</span>" if more > 0 and row == len(self._cross_vis[col]) else ""
-        return (f"{self._label(pair)}<br>× {self._label(other)}<br>"
-                f"Integral correlation: {corr}<br>Covariance integral: {cell.cov_sum:+.3e}<br><i>Click: plot the block</i>{tail}")
+        tail = (
+            f"<br><span style='color:#666'>+{more} more hidden — raise “Rows”</span>"
+            if more > 0 and row == len(self._cross_vis[col])
+            else ""
+        )
+        return (
+            f"{self._label(pair)}<br>× {self._label(other)}<br>"
+            f"Avg. correlation: {corr}<br>Avg. σ (%): {cell.cov_sum:.3g}<br><i>Click: plot the block</i>{tail}"
+        )
 
     def mouseMoveEvent(self, event) -> None:
         hit = self._hit(event.position().toPoint())
@@ -362,7 +433,9 @@ class CovarianceMapCanvas(QtWidgets.QWidget):
             self.unsetCursor()
             return
         self.setCursor(Qt.PointingHandCursor if hit[1] >= 0 else Qt.ArrowCursor)
-        QtWidgets.QToolTip.showText(event.globalPosition().toPoint(), self._tooltip(*hit), self)
+        QtWidgets.QToolTip.showText(
+            event.globalPosition().toPoint(), self._tooltip(*hit), self
+        )
 
     def leaveEvent(self, _event) -> None:
         self._hover = None
@@ -380,7 +453,9 @@ class CovarianceMapCanvas(QtWidgets.QWidget):
             self.blockActivated.emit(pair, pair)
         else:
             cell, _ = self._cross_vis[col][row - 1]
-            self.blockActivated.emit(pair, self.data.pairs[cell.partner])  # h = column pair, v = partner
+            self.blockActivated.emit(
+                pair, self.data.pairs[cell.partner]
+            )  # h = column pair, v = partner
 
 
 class CovarianceMapSection(QtWidgets.QWidget):
@@ -390,8 +465,13 @@ class CovarianceMapSection(QtWidgets.QWidget):
     ebinsDefined = Signal(list)
     toggled = Signal(bool)
 
-    def __init__(self, iso_name: Callable[[int], str] | None = None, reac_name: Callable[[int], str] | None = None,
-                 parent=None, external_toggle: bool = False):
+    def __init__(
+        self,
+        iso_name: Callable[[int], str] | None = None,
+        reac_name: Callable[[int], str] | None = None,
+        parent=None,
+        external_toggle: bool = False,
+    ):
         """external_toggle=True: ``toggle_btn`` is NOT laid out here; the owner places it (e.g. in a card header)."""
         super().__init__(parent)
         iso_name = iso_name or str
@@ -405,7 +485,9 @@ class CovarianceMapSection(QtWidgets.QWidget):
         self.toggle_btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self.toggle_btn.setArrowType(Qt.RightArrow)
         self.toggle_btn.setText(" Covariance map (integral of each sub-matrix)")
-        self.toggle_btn.setToolTip("Show/hide a compact map of where the covariance data lives and how large it is")
+        self.toggle_btn.setToolTip(
+            "Show/hide a compact map of where the covariance data lives and how large it is"
+        )
         self.toggle_btn.toggled.connect(self._on_toggled)
         if not external_toggle:
             outer.addWidget(self.toggle_btn, 0, Qt.AlignLeft)
@@ -418,24 +500,37 @@ class CovarianceMapSection(QtWidgets.QWidget):
         # --- controls
         bar = QtWidgets.QHBoxLayout()
         self.mode_combo = QtWidgets.QComboBox()
-        self.mode_combo.addItem("Correlation (integral)", "corr")
-        self.mode_combo.addItem("Covariance (integral)", "cov")
+        self.mode_combo.addItem("Correlation", "corr")
+        self.mode_combo.addItem("Covariance", "cov")
         self.log_check = QtWidgets.QCheckBox("Log colours")
+        self.log_check.setLayoutDirection(Qt.RightToLeft)
         self.log_check.setChecked(True)
-        self.rows_spin = QtWidgets.QSpinBox(); self.rows_spin.setRange(1, 40); self.rows_spin.setValue(6)
-        self.size_spin = QtWidgets.QSpinBox(); self.size_spin.setRange(5, 40); self.size_spin.setValue(12)
-        self.goto_combo = QtWidgets.QComboBox(); self.goto_combo.setMinimumWidth(110)
+        self.rows_spin = QtWidgets.QSpinBox()
+        self.rows_spin.setRange(1, 40)
+        self.rows_spin.setValue(6)
+        self.size_spin = QtWidgets.QSpinBox()
+        self.size_spin.setRange(5, 40)
+        self.size_spin.setValue(12)
+        self.goto_combo = QtWidgets.QComboBox()
+        self.goto_combo.setMinimumWidth(110)
         self.goto_combo.setToolTip("Jump to an isotope")
         self.info_label = QtWidgets.QLabel("")
         self.info_label.setStyleSheet("color:#555;")
-        self.legend_auto = _Legend(_lut(AUTO_CMAP)); self.legend_cross = _Legend(_lut(CROSS_CMAP))
-        for label, widget in (("Co-variance cells:", self.mode_combo), (None, self.log_check), ("Rows:", self.rows_spin),
-                              ("Cell size:", self.size_spin), ("Go to:", self.goto_combo)):
+        self.legend_auto = _Legend(_lut(AUTO_CMAP))
+        self.legend_cross = _Legend(_lut(CROSS_CMAP))
+        for label, widget in (
+            ("Co-variance cells:", self.mode_combo),
+            (None, self.log_check),
+            ("Max rows:", self.rows_spin),
+            ("Cell size:", self.size_spin),
+            ("Go to:", self.goto_combo),
+        ):
             if label:
                 bar.addWidget(QtWidgets.QLabel(label))
             bar.addWidget(widget)
         bar.addSpacing(10)
-        bar.addWidget(self.legend_auto); bar.addWidget(self.legend_cross)
+        bar.addWidget(self.legend_auto)
+        bar.addWidget(self.legend_cross)
         bar.addWidget(self.info_label, 1)
         body.addLayout(bar)
 
@@ -443,15 +538,16 @@ class CovarianceMapSection(QtWidgets.QWidget):
         bar_ebins.addWidget(QtWidgets.QLabel("Energy bins:"))
         self.ebins = QtWidgets.QTextEdit()
         # Scrollable QLineEdit for energy bins
-        #self.ebins.setInputMask("")
-        self.ebins.setToolTip("Define the energy bins (in eV) for the covariance map, separated by commas.")
+        # self.ebins.setInputMask("")
+        self.ebins.setToolTip(
+            "Define the energy bins (in eV) for the covariance map, separated by commas."
+        )
         bar_ebins.addWidget(self.ebins)
-        #bar_ebins.addStretch()
-        #self.ebins.setDragEnabled(True)
+        # bar_ebins.addStretch()
+        # self.ebins.setDragEnabled(True)
         # Stretch QLineEdit to fit text
-        #self.ebins.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
+        # self.ebins.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Fixed)
         body.addLayout(bar_ebins)
-
 
         # --- canvas
         self.canvas = CovarianceMapCanvas(iso_name, reac_name)
@@ -464,7 +560,8 @@ class CovarianceMapSection(QtWidgets.QWidget):
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOn)
         self.scroll.horizontalScrollBar().valueChanged.connect(self._on_scroll)
         row = QtWidgets.QHBoxLayout()
-        row.setContentsMargins(0, 0, 0, 0); row.setSpacing(0)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
         row.addWidget(self.labels, 0, Qt.AlignTop)
         row.addWidget(self.scroll, 1)
         body.addLayout(row)
@@ -496,21 +593,29 @@ class CovarianceMapSection(QtWidgets.QWidget):
         self.canvas.set_data(data)
         has = data is not None and len(data.pairs) > 0
         self._set_content_visible(has)
-        self.placeholder.setText("No covariance data selected." if data is None else "This covariance object has no (isotope, reaction) pair.")
+        self.placeholder.setText(
+            "No covariance data selected."
+            if data is None
+            else "This covariance object has no (isotope, reaction) pair."
+        )
         self.goto_combo.clear()
         if has:
             seen = []
             for k, (iso, a, _b) in enumerate(self.canvas._iso_spans):
                 self.goto_combo.addItem(self.canvas.iso_name(iso), a)
                 seen.append(iso)
-            self.info_label.setText(f" {len(data.pairs)} pairs, {data.n_blocks} non-empty blocks")
+            self.info_label.setText(
+                f" {len(data.pairs)} pairs, {data.n_blocks} non-empty blocks"
+            )
         else:
             self.info_label.setText("")
 
         self.ebins.setText(", ".join(str(e) for e in self.canvas.ebins))
-        doc_height = (self.ebins.document().lineCount()+2) * self.ebins.fontMetrics().height()
-        self.ebins.setMaximumHeight(doc_height + 4) 
-        
+        doc_height = (
+            self.ebins.document().lineCount() + 2
+        ) * self.ebins.fontMetrics().height()
+        self.ebins.setMaximumHeight(doc_height + 4)
+
         self._update_legends()
         self._sync_heights()
 
@@ -538,11 +643,12 @@ class CovarianceMapSection(QtWidgets.QWidget):
         self.canvas.max_rows = self.rows_spin.value()
         self.canvas.cell_w = self.canvas.cell_h = self.size_spin.value()
         try:
-            self.canvas.ebins = [float(x) for x in self.ebins.toPlainText().split(',')]
+            self.canvas.ebins = [float(x) for x in self.ebins.toPlainText().split(",")]
             self.ebinsDefined.emit(self.canvas.ebins)
-            doc_height = (self.ebins.document().lineCount()+2) * self.ebins.fontMetrics().height()
-            self.ebins.setMaximumHeight(doc_height + 4) 
-            print(f'EBINS maximum height set to {doc_height + 4}')
+            doc_height = (
+                self.ebins.document().lineCount() + 2
+            ) * self.ebins.fontMetrics().height()
+            self.ebins.setMaximumHeight(doc_height + 4)
         except ValueError:
             print("Invalid ebins input, setting to empty list.")
             self.canvas.ebins = []
@@ -553,19 +659,29 @@ class CovarianceMapSection(QtWidgets.QWidget):
     def _goto(self, index: int) -> None:
         col = self.goto_combo.itemData(index)
         if col is not None:
-            self.scroll.horizontalScrollBar().setValue(max(0, self.canvas.column_x(col) - 20))
+            self.scroll.horizontalScrollBar().setValue(
+                max(0, self.canvas.column_x(col) - 20)
+            )
 
     def _sync_heights(self) -> None:
         h = self.canvas.height()
         self.labels.setFixedHeight(h)
-        self.scroll.setFixedHeight(h + self.scroll.horizontalScrollBar().sizeHint().height() + 4)
+        self.scroll.setFixedHeight(
+            h + self.scroll.horizontalScrollBar().sizeHint().height() + 4
+        )
         self.labels.update()
 
     def _update_legends(self) -> None:
         lo, hi = self.canvas.scales["auto"]
-        self.legend_auto.set_scale("σ auto (%)" + (" log" if self.canvas.log_scale else ""), f"{lo:.2g}", f"{hi:.2g}")
+        self.legend_auto.set_scale(
+            "σ auto avg. (%)" + (" log" if self.canvas.log_scale else ""),
+            f"{lo:0.0f}",
+            f"{hi:0.0f}",
+        )
         if self.canvas.cross_mode == "corr":
-            self.legend_cross.set_scale("correlation", "-1", "+1")
+            self.legend_cross.set_scale("correlation avg.", "-1", "+1")
         else:
             _, chi = self.canvas.scales["cross"]
-            self.legend_cross.set_scale("covariance Σ", f"-{chi:.1e}", f"+{chi:.1e}")
+            self.legend_cross.set_scale(
+                "σ cross avg. (%)"+ (" log" if self.canvas.log_scale else ""), f"-{chi:0.0f}", f"+{chi:0.0f}"
+            )

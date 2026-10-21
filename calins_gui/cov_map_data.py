@@ -15,6 +15,7 @@ Expected layout of ``NDCovariances.cov_dataf`` (long format, one row per sub-mat
 where STD is a 2D list/array (energy groups decreasing). A block (A,B) stands for (B,A)
 transposed, so both have the same integral. Adapt ``build_cov_map`` if the layout changes.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -29,8 +30,24 @@ CATEGORY_NAMES = ["Actinides", "Fission products", "Absorbers", "Other"]
 # Actinides: Z order of appearance (anything >= 89 not listed goes after, by Z)
 ACTINIDE_Z_ORDER = [92, 94, 95, 93, 96, 90, 91]
 # Isotopes put first inside their element
-KEY_ISOTOPES = [92235, 92238, 92233, 92234, 92236, 94239, 94240, 94241, 94242, 94238,
-                95241, 95242, 95243, 93237, 96244, 96245]
+KEY_ISOTOPES = [
+    92235,
+    92238,
+    92233,
+    92234,
+    92236,
+    94239,
+    94240,
+    94241,
+    94242,
+    94238,
+    95241,
+    95242,
+    95243,
+    93237,
+    96244,
+    96245,
+]
 # Neutron absorbers / poisons (Z): Li B Ag Cd In Eu Gd Dy Er Hf
 ABSORBER_Z = {3, 5, 47, 48, 49, 63, 64, 66, 68, 72}
 # Fission-product range (Z)
@@ -79,27 +96,48 @@ def pair_sort_key(pair: tuple[int, int]) -> tuple:
 # =========================================================================================
 @dataclass
 class CrossCell:
-    partner: int      # display column of the other pair
-    cov_sum: float    # integral of the cross sub-matrix
-    corr: float       # integral correlation (nan if undefined)
+    partner: int  # display column of the other pair
+    cov_sum: float  # integral of the cross sub-matrix
+    corr: float  # integral correlation (nan if undefined)
 
 
 @dataclass
 class CovMapData:
-    pairs: list[tuple[int, int]]                 # display order = x axis
-    categories: list[int]                        # category index per column
-    ebins: list[float]                           # energy bins from NDCovariances object
-    auto_sum: np.ndarray                         # integral of auto block (nan = no diagonal block)
-    cross: list[list[CrossCell]] = field(default_factory=list)  # per column, sorted by |strength|
+    pairs: list[tuple[int, int]]  # display order = x axis
+    categories: list[int]  # category index per column
+    ebins: list[float]  # energy bins from NDCovariances object
+    auto_sum: np.ndarray  # integral of auto block (nan = no diagonal block)
+    cross: list[list[CrossCell]] = field(
+        default_factory=list
+    )  # per column, sorted by |strength|
 
     @property
     def n_blocks(self) -> int:
-        return int(np.isfinite(self.auto_sum).sum()) + sum(len(c) for c in self.cross) // 2
+        return (
+            int(np.isfinite(self.auto_sum).sum()) + sum(len(c) for c in self.cross) // 2
+        )
 
     def auto_sigma_percent(self) -> np.ndarray:
         """Relative standard deviation (%) of the integrated pair; nan where undefined."""
         with np.errstate(invalid="ignore"):
             return 100.0 * np.sqrt(np.clip(self.auto_sum, 0.0, None))
+
+    def auto_cov_percent(self) -> np.ndarray:
+        """Relative cross standard deviation (%) of the integrated pair; nan where undefined."""
+        cells_pc = []
+        for cells in self.cross:
+            cross_pc = []
+            for c in cells:
+                cross_pc.append(
+                    CrossCell(
+                        c.partner,
+                        100.0 * np.sign(c.cov_sum) * np.sqrt(abs(c.cov_sum)),
+                        c.corr,
+                    )
+                )
+            cells_pc.append(cross_pc)
+
+        return cells_pc
 
 
 # =========================================================================================
@@ -109,19 +147,26 @@ def build_cov_map(covariance) -> CovMapData:
     """Compute block integrals of ``covariance.cov_dataf`` and order them for display."""
     df = covariance.cov_dataf
     ebins = covariance.e_bins
-    missing = [c for c in ("ISO_H", "REAC_H", "ISO_V", "REAC_V", "STD") if c not in df.columns]
+    missing = [
+        c for c in ("ISO_H", "REAC_H", "ISO_V", "REAC_V", "STD") if c not in df.columns
+    ]
     if missing:
-        raise ValueError(f"cov_dataf has no column(s) {missing}; expected ISO_H, REAC_H, ISO_V, REAC_V, STD. "
-                         "Adapt `build_cov_map` in cov_map_data.py.")
+        raise ValueError(
+            f"cov_dataf has no column(s) {missing}; expected ISO_H, REAC_H, ISO_V, REAC_V, STD. "
+            "Adapt `build_cov_map` in cov_map_data.py."
+        )
 
     # (A, B) -> integral of the sub-matrix; (B, A) is its transpose, hence the same integral
     blocks: dict[tuple[tuple[int, int], tuple[int, int]], float] = {}
-    for iso_h, reac_h, iso_v, reac_v, std in zip(df["ISO_H"], df["REAC_H"], df["ISO_V"], df["REAC_V"], df["STD"]):
+    for iso_h, reac_h, iso_v, reac_v, std in zip(
+        df["ISO_H"], df["REAC_H"], df["ISO_V"], df["REAC_V"], df["STD"]
+    ):
         block = np.nan_to_num(np.asarray(std, dtype=float))
-        if not block.size or not np.any(block):
+        if not block.size or not np.any(block) or len(block) == 0:
             continue  # empty sub-matrix
         a, b = (int(iso_h), int(reac_h)), (int(iso_v), int(reac_v))
-        total = float(block.sum())
+        total = float(block.sum()) / len(block) ** 2
+        print(f"LENGTH BLOCK : {len(block)}")
         blocks[(a, b)] = total
         blocks.setdefault((b, a), total)
 
@@ -139,9 +184,31 @@ def build_cov_map(covariance) -> CovMapData:
             continue
         col, partner = position[b], position[a]  # column = pair B, partner = pair A
         da, db = auto[partner], auto[col]
-        corr = total / np.sqrt(da * db) if (np.isfinite(da) and np.isfinite(db) and da > 0 and db > 0) else np.nan
-        cross[col].append(CrossCell(int(partner), float(total), float(corr)))
+        corr = (
+            total / np.sqrt(da * db)
+            if (np.isfinite(da) and np.isfinite(db) and da > 0 and db > 0)
+            else np.nan
+        )
+        cross[col].append(
+            CrossCell(
+                int(partner),
+                float(total),
+                float(corr),
+            )
+        )
     for cells in cross:  # strongest first -> compressed towards the first row
-        cells.sort(key=lambda c: (-(abs(c.corr) if np.isfinite(c.corr) else 0.0), -abs(c.cov_sum), c.partner))
+        cells.sort(
+            key=lambda c: (
+                -(abs(c.corr) if np.isfinite(c.corr) else 0.0),
+                -abs(c.cov_sum),
+                c.partner,
+            )
+        )
 
-    return CovMapData(pairs=pairs, categories=[category_of(p[0]) for p in pairs], auto_sum=auto, cross=cross, ebins=ebins)
+    return CovMapData(
+        pairs=pairs,
+        categories=[category_of(p[0]) for p in pairs],
+        auto_sum=auto,
+        cross=cross,
+        ebins=ebins,
+    )
