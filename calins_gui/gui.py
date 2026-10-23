@@ -2711,6 +2711,9 @@ class MainWindow(QtWidgets.QMainWindow):
         self.assimilation_results_table.horizontalHeaderItem(9).setToolTip(
             "USL nonparametric result"
         )
+        self.assimilation_results_table.horizontalHeaderItem(9).setToolTip(
+            "USL Whisper result"
+        )
         self.assimilation_results_table.horizontalHeaderItem(10).setToolTip(
             "USL trending result"
         )
@@ -3093,6 +3096,11 @@ class MainWindow(QtWidgets.QMainWindow):
                 if result.USL_nonparametric["USL"]
                 else "None"
             )
+            USL_whisper = (
+                f"{result.USL_whisper['USL']:.5f}"
+                if result.USL_whisper["USL"]
+                else "None"
+            )
             USL_trending = (
                 f"{result.USL_trending['USL']:.5f}"
                 if result.USL_trending["USL"]
@@ -3110,6 +3118,7 @@ class MainWindow(QtWidgets.QMainWindow):
                 USL_gllsm,
                 USL_param,
                 USL_nonparam,
+                USL_whisper,
                 USL_trending,
             ]
 
@@ -3937,10 +3946,11 @@ RESULTS:
   Bias std: {result.bias_std:.6f}
   
 USL RESULTS:
-  GLLSM CM: {result.USL_gllsm.get('calculational_margin', 'N/A')}
-  Parametric CM: {result.USL_parametric.get('calculational_margin', 'N/A')}
-  Nonparametric CM: {result.USL_nonparametric.get('calculational_margin', 'N/A')}
-  Trending CM: {result.USL_trending.get('calculational_margin', 'N/A')}
+  GLLSM calc. margin: {result.USL_gllsm.get('calculational_margin', 'N/A')}
+  Parametric calc. margin: {result.USL_parametric.get('calculational_margin', 'N/A')}
+  Nonparametric calc. margin: {result.USL_nonparametric.get('calculational_margin', 'N/A')}
+  Whisper calc. margin: {result.USL_whisper.get('calculational_margin', 'N/A')}
+  Trending calc. margin: {result.USL_trending.get('calculational_margin', 'N/A')}
 
 FILTERS APPLIED:
   Isotopes: {result.iso_list if result.iso_list else 'All'}
