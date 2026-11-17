@@ -3504,14 +3504,14 @@ class MainWindow(QtWidgets.QMainWindow):
         fmt, accepted = QtWidgets.QInputDialog.getItem(
             self,
             "Covariance format",
-            "Format of the covariance data\n(comac = folder of files, coverx_old = big-endian binary):",
+            "Format of the covariance data\n(comac/gendf = folder of files, coverx_old = big-endian binary):",
             formats,
             0,
             False,
         )
         if not accepted:
             return
-        if fmt == "comac":
+        if fmt in ["comac", "gendf"]:
             use_folder = True
         elif fmt == "auto":
             box = QtWidgets.QMessageBox(self)
@@ -3531,8 +3531,6 @@ class MainWindow(QtWidgets.QMainWindow):
             path = QtWidgets.QFileDialog.getExistingDirectory(
                 self, "Load ND covariance data (folder)", str(Path.cwd())
             )
-            if path and fmt == "auto":
-                fmt = "comac"  # COMAC is the only folder-based format
         else:
             path, _ = QtWidgets.QFileDialog.getOpenFileName(
                 self, "Load ND covariance data", str(Path.cwd())
